@@ -1,0 +1,31 @@
+<!-- TechLife VoiceBridge — FreeSWITCH Sofia Profile Settings
+     Add these params to /etc/freeswitch/sip_profiles/internal.xml
+     Also set techlife_tenant variable per gateway/profile
+-->
+<!--
+  <param name="user-agent-string" value="TechLife-VoiceBridge/2.0"/>
+  <param name="codec-prefs" value="PCMU@8000h@20i,PCMA@8000h@20i,G722"/>
+  <param name="inbound-codec-negotiation" value="generous"/>
+  <param name="jb-msec" value="60"/>
+  <param name="rtp-timeout-sec" value="300"/>
+  <param name="auth-calls" value="true"/>
+  <param name="manage-presence" value="true"/>
+
+  Per-tenant variable — set in each SIP profile or gateway:
+  <variable name="techlife_tenant" value="YOUR_TENANT_ID"/>
+-->
+
+<!-- External gateway for PSTN trunk -->
+<!-- /etc/freeswitch/sip_profiles/external/techlife_pstn.xml -->
+<include>
+<!--
+  <gateway name="techlife-pstn">
+    <param name="username" value="YOUR_TRUNK_USER"/>
+    <param name="password" value="YOUR_TRUNK_PASS"/>
+    <param name="proxy" value="sip.yourprovider.com"/>
+    <param name="register" value="true"/>
+    <param name="codec-prefs" value="PCMU,PCMA"/>
+    <variable name="techlife_tenant" value="YOUR_TENANT_ID"/>
+  </gateway>
+-->
+</include>

@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TechLife VoiceBridge Enterprise</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080c14;--bg2:#0d1422;--bg3:#111a2e;--panel:#141e35;
+  --b1:rgba(99,179,255,.09);--b2:rgba(99,179,255,.2);--b3:rgba(99,179,255,.38);
+  --acc:#1a8fff;--grn:#00e5a0;--ora:#ff6b35;--pur:#a855f7;--yel:#fbbf24;--red:#ef4444;
+  --txt:#e8f4ff;--mut:#6b8ab0;
+  --mono:'Cascadia Code','JetBrains Mono',monospace;
+  --sans:-apple-system,'Segoe UI',sans-serif;
+}
+body{background:var(--bg);color:var(--txt);font-family:var(--sans);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+/* NAV */
+.nav{display:flex;align-items:center;gap:0;background:var(--bg2);border-bottom:1px solid var(--b1);flex-shrink:0;height:48px}
+.nav-logo{display:flex;align-items:center;gap:8px;padding:0 18px;border-right:1px solid var(--b1);height:100%;flex-shrink:0}
+.nav-sq{width:26px;height:26px;border-radius:5px;background:linear-gradient(135deg,var(--acc),var(--grn));display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11px;color:#fff}
+.nav-brand{font-size:12px;font-weight:700}.nav-brand span{color:var(--grn)}
+.nav-tabs{display:flex;height:100%;flex:1}
+.ntab{padding:0 14px;display:flex;align-items:center;font-size:11px;font-family:var(--mono);color:var(--mut);cursor:pointer;border-bottom:2px solid transparent;transition:.15s;white-space:nowrap}
+.ntab:hover{color:var(--txt);background:rgba(255,255,255,.03)}
+.ntab.on{color:var(--acc);border-bottom-color:var(--acc)}
+.nav-right{display:flex;align-items:center;gap:8px;padding:0 14px;margin-left:auto}
+.role-badge{font-size:9px;font-family:var(--mono);padding:3px 8px;border-radius:12px;border:1px solid var(--b2)}
+.role-sa{background:rgba(168,85,247,.1);color:var(--pur);border-color:rgba(168,85,247,.3)}
+.role-admin{background:rgba(26,143,255,.1);color:var(--acc);border-color:var(--b2)}
+.role-agent{background:rgba(0,229,160,.08);color:var(--grn);border-color:rgba(0,229,160,.2)}
+.nav-btn{background:var(--bg3);border:1px solid var(--b2);color:var(--txt);padding:4px 10px;border-radius:4px;cursor:pointer;font-size:10px;font-family:var(--mono);transition:.15s}
+.nav-btn:hover{border-color:var(--acc);color:var(--acc)}
+.nav-btn.danger{color:var(--red);border-color:rgba(239,68,68,.3)}.nav-btn.danger:hover{background:rgba(239,68,68,.1)}
+
+/* PAGES */
+.page{display:none;flex:1;overflow:hidden}.page.on{display:flex}
+
+/* LOGIN */
+.login-wrap{flex:1;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.login-card{background:var(--bg2);border:1px solid var(--b2);border-radius:12px;padding:32px;width:380px}
+.login-title{font-size:20px;font-weight:700;margin-bottom:4px}
+.login-sub{font-size:12px;color:var(--mut);margin-bottom:24px}
+.form-grp{margin-bottom:14px}
+.form-label{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px;display:block}
+.form-input{width:100%;background:var(--bg3);border:1px solid var(--b2);color:var(--txt);padding:8px 11px;border-radius:6px;font-size:13px;outline:none;transition:.15s}
+.form-input:focus{border-color:var(--acc)}
+.form-select{width:100%;background:var(--bg3);border:1px solid var(--b2);color:var(--txt);padding:8px 11px;border-radius:6px;font-size:12px;font-family:var(--mono);cursor:pointer}
+.btn-primary{width:100%;background:var(--acc);color:#fff;border:none;padding:10px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;transition:.2s;margin-top:6px}
+.btn-primary:hover{background:#0e7ae0}
+.login-err{color:var(--red);font-size:11px;margin-top:8px;text-align:center}
+
+/* SUPERADMIN PAGE */
+.sa-layout{display:grid;grid-template-columns:260px 1fr;flex:1;overflow:hidden}
+.sa-sidebar{background:var(--bg2);border-right:1px solid var(--b1);overflow-y:auto;padding:14px}
+.sa-main{overflow-y:auto;padding:20px}
+
+/* TENANT CARDS */
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:20px}
+.tcard{background:var(--bg2);border:1px solid var(--b1);border-radius:9px;padding:14px;cursor:pointer;transition:.2s}
+.tcard:hover{border-color:var(--b2)}
+.tcard.sel{border-color:var(--acc)}
+.tc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.tc-name{font-size:13px;font-weight:600}
+.tc-plan{font-size:9px;font-family:var(--mono);padding:2px 7px;border-radius:10px}
+.plan-starter{background:rgba(107,138,176,.15);color:var(--mut)}
+.plan-professional{background:rgba(26,143,255,.12);color:var(--acc)}
+.plan-enterprise{background:rgba(168,85,247,.12);color:var(--pur)}
+.tc-id{font-size:9px;font-family:var(--mono);color:var(--mut);margin-bottom:6px}
+.tc-stats{display:flex;gap:12px}
+.tc-stat{font-size:10px;font-family:var(--mono)}
+.tc-stat .v{font-weight:700;color:var(--grn)}
+.status-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px}
+.active-dot{background:var(--grn);box-shadow:0 0 5px var(--grn)}
+.inactive-dot{background:var(--mut)}
+
+/* SECTION HEADERS */
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sec-title{font-size:15px;font-weight:700}
+.sec-sub{font-size:11px;color:var(--mut)}
+.btn-sm{background:var(--bg3);border:1px solid var(--b2);color:var(--txt);padding:5px 12px;border-radius:5px;cursor:pointer;font-size:11px;transition:.15s}
+.btn-sm:hover{border-color:var(--acc);color:var(--acc)}
+.btn-sm.acc{background:var(--acc);color:#fff;border-color:var(--acc)}.btn-sm.acc:hover{background:#0e7ae0}
+
+/* METRICS GRID */
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:20px}
+.mcard{background:var(--bg2);border:1px solid var(--b1);border-radius:8px;padding:12px}
+.mcard-l{font-size:9px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px}
+.mcard-v{font-size:22px;font-weight:700;font-family:var(--mono)}
+.mcard-s{font-size:9px;font-family:var(--mono);color:var(--mut);margin-top:2px}
+.blue{color:var(--acc)}.green{color:var(--grn)}.orange{color:var(--ora)}.purple{color:var(--pur)}.yellow{color:var(--yel)}.red-c{color:var(--red)}
+
+/* TABLES */
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table th{padding:8px 12px;text-align:left;font-size:9px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:.8px;border-bottom:1px solid var(--b1);background:var(--bg2)}
+.data-table td{padding:9px 12px;border-bottom:1px solid var(--b1)}
+.data-table tr:hover td{background:rgba(255,255,255,.02)}
+.data-table .mono{font-family:var(--mono);font-size:11px}
+.tbl-wrap{background:var(--bg2);border:1px solid var(--b1);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.tbl-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--b1)}
+.tbl-title{font-size:12px;font-weight:600}
+
+/* CHART BAR */
+.bar-chart{display:flex;gap:4px;align-items:flex-end;height:80px;padding-bottom:4px;margin-bottom:4px}
+.bar{flex:1;border-radius:3px 3px 0 0;background:var(--acc);opacity:.7;min-width:6px;transition:.3s}
+.bar:hover{opacity:1}
+.bar-labels{display:flex;gap:4px;justify-content:space-between}
+.bar-lbl{flex:1;text-align:center;font-size:8px;font-family:var(--mono);color:var(--mut)}
+
+/* FORMS */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.form-row.full{grid-template-columns:1fr;margin-bottom:10px}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.on{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--b2);border-radius:10px;padding:24px;min-width:420px;max-width:600px;max-height:90vh;overflow-y:auto}
+.modal-title{font-size:15px;font-weight:700;margin-bottom:16px}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;padding-top:12px;border-top:1px solid var(--b1)}
+textarea.form-input{resize:vertical;min-height:80px;font-family:var(--mono);font-size:12px}
+
+/* BILLING / PRICING */
+.pricing-tbl{width:100%;border-collapse:collapse;font-size:11px}
+.pricing-tbl th{padding:6px 10px;text-align:left;font-size:9px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;border-bottom:1px solid var(--b1)}
+.pricing-tbl td{padding:7px 10px;border-bottom:1px solid var(--b1);font-family:var(--mono)}
+.pricing-tbl input{background:var(--bg3);border:1px solid var(--b2);color:var(--txt);padding:3px 7px;border-radius:4px;font-family:var(--mono);font-size:11px;width:90px}
+.vendor-tag{font-size:9px;padding:2px 7px;border-radius:10px;font-family:var(--mono)}
+.vt-deepl{background:rgba(26,143,255,.12);color:var(--acc)}
+.vt-azure{background:rgba(0,164,239,.1);color:#00a4ef}
+.vt-openai{background:rgba(0,163,108,.1);color:#00a36c}
+.vt-claude{background:rgba(168,85,247,.1);color:var(--pur)}
+.vt-deepseek{background:rgba(251,191,36,.1);color:var(--yel)}
+.vt-ibm{background:rgba(0,62,154,.2);color:#4589ff}
+.vt-elevenlabs{background:rgba(255,107,53,.1);color:var(--ora)}
+.vt-whisper{background:rgba(0,229,160,.08);color:var(--grn)}
+.vt-google{background:rgba(234,67,53,.1);color:#ea4335}
+
+/* LIVE CALLS */
+.calls-layout{display:grid;grid-template-columns:280px 1fr;flex:1;overflow:hidden}
+.calls-list{background:var(--bg2);border-right:1px solid var(--b1);overflow-y:auto}
+.calls-detail{overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.call-card{padding:10px 12px;border-bottom:1px solid var(--b1);cursor:pointer;transition:.15s;position:relative}
+.call-card:hover{background:rgba(26,143,255,.04)}
+.call-card.sel{background:rgba(26,143,255,.08);border-left:3px solid var(--acc)}
+.cc-bar{position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--grn)}
+.cc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.cc-id{font-size:11px;font-weight:600;font-family:var(--mono)}
+.cc-badge{font-size:8px;padding:1px 5px;border-radius:3px;font-family:var(--mono);font-weight:700;background:rgba(0,229,160,.12);color:var(--grn)}
+.cc-info{font-size:10px;color:var(--mut);font-family:var(--mono)}
+.mini-wave{display:flex;gap:1px;align-items:center;height:10px;margin-top:3px}
+.mw{width:2px;border-radius:1px;background:var(--grn);animation:mwv 1.2s infinite}
+@keyframes mwv{0%,100%{height:2px}50%{height:8px}}
+.chat-bubble{padding:8px 12px;border-radius:8px;font-size:12px;line-height:1.6;max-width:82%;border:1px solid var(--b1)}
+.cb-c{background:rgba(26,143,255,.05);border-color:rgba(26,143,255,.18)}
+.cb-ai{background:rgba(168,85,247,.05);border-color:rgba(168,85,247,.18)}
+.cb-tr{font-size:10px;font-family:var(--mono);color:var(--mut);padding:2px 0 0 28px;border-left:2px solid var(--b2);margin-left:28px}
+.cursor{border-right:2px solid var(--acc);animation:blink .8s infinite}
+@keyframes blink{0%,100%{border-color:var(--acc)}50%{border-color:transparent}}
+
+/* SCROLLBARS */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--b2);border-radius:2px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* TABS inside pages */
+.inner-tabs{display:flex;gap:0;border-bottom:1px solid var(--b1);margin-bottom:16px}
+.itab{padding:8px 14px;font-size:11px;font-family:var(--mono);color:var(--mut);cursor:pointer;border-bottom:2px solid transparent;transition:.15s}
+.itab:hover{color:var(--txt)}
+.itab.on{color:var(--acc);border-bottom-color:var(--acc)}
+
+.pill-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.pill-tag{font-size:9px;font-family:var(--mono);padding:3px 9px;border-radius:12px;border:1px solid var(--b2);color:var(--mut)}
+.pill-tag.on{color:var(--grn);border-color:rgba(0,229,160,.3);background:rgba(0,229,160,.06)}
+
+.alert{padding:10px 14px;border-radius:6px;font-size:12px;margin-bottom:12px}
+.alert-info{background:rgba(26,143,255,.08);border:1px solid rgba(26,143,255,.2);color:var(--acc)}
+.alert-warn{background:rgba(255,107,53,.08);border:1px solid rgba(255,107,53,.2);color:var(--ora)}
+.alert-ok{background:rgba(0,229,160,.07);border:1px solid rgba(0,229,160,.2);color:var(--grn)}
+
+code{font-family:var(--mono);font-size:10px;background:var(--bg3);padding:1px 5px;border-radius:3px;color:var(--acc)}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<div class="nav" id="nav" style="display:none">
+  <div class="nav-logo">
+    <div class="nav-sq">TL</div>
+    <div class="nav-brand">TechLife <span>VB</span></div>
+  </div>
+  <div class="nav-tabs">
+    <div class="ntab on"  onclick="showPage('dashboard',this)">📊 Dashboard</div>
+    <div class="ntab"     onclick="showPage('calls',this)">📞 Live Calls</div>
+    <div class="ntab"     onclick="showPage('reports',this)">📈 Reports</div>
+    <div class="ntab sa-only" onclick="showPage('tenants',this)">🏢 Tenants</div>
+    <div class="ntab admin-only" onclick="showPage('billing',this)">💳 Billing</div>
+    <div class="ntab admin-only" onclick="showPage('config',this)">⚙️ Config</div>
+    <div class="ntab admin-only" onclick="showPage('webhooks',this)">🔗 Webhooks</div>
+  </div>
+  <div class="nav-right">
+    <span id="tenant-name" style="font-size:11px;font-family:var(--mono);color:var(--mut)"></span>
+    <span class="role-badge" id="role-badge">—</span>
+    <button class="nav-btn danger" onclick="logout()">Logout</button>
+  </div>
+</div>
+
+<!-- ── LOGIN ── -->
+<div class="page on" id="page-login" style="flex:1">
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="login-title">TechLife VoiceBridge</div>
+      <div class="login-sub">Enterprise Multi-Tenant Platform</div>
+      <div class="form-grp">
+        <label class="form-label">Login Type</label>
+        <select class="form-select" id="login-type" onchange="toggleTenantField()">
+          <option value="superadmin">Super Admin</option>
+          <option value="tenant">Tenant User</option>
+        </select>
+      </div>
+      <div class="form-grp" id="tenant-id-row" style="display:none">
+        <label class="form-label">Tenant ID</label>
+        <input class="form-input" id="login-tenant" placeholder="e.g. abc123def456">
+      </div>
+      <div class="form-grp">
+        <label class="form-label">Email</label>
+        <input class="form-input" id="login-email" type="email" placeholder="admin@example.com">
+      </div>
+      <div class="form-grp">
+        <label class="form-label">Password</label>
+        <input class="form-input" id="login-pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+      </div>
+      <button class="btn-primary" onclick="doLogin()">Sign In</button>
+      <div class="login-err" id="login-err"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── DASHBOARD ── -->
+<div class="page" id="page-dashboard" style="flex:1;overflow-y:auto;padding:20px">
+  <div class="sec-hdr">
+    <div><div class="sec-title">Dashboard</div><div class="sec-sub" id="dash-period">Today's Overview</div></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn-sm" onclick="refreshDashboard()">↻ Refresh</button>
+    </div>
+  </div>
+  <div class="metrics-grid" id="dash-metrics"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="tbl-wrap">
+      <div class="tbl-head"><span class="tbl-title">Calls by Hour</span></div>
+      <div style="padding:14px"><div class="bar-chart" id="hour-chart"></div><div class="bar-labels" id="hour-labels"></div></div>
+    </div>
+    <div class="tbl-wrap">
+      <div class="tbl-head"><span class="tbl-title">Language Breakdown</span></div>
+      <div style="padding:12px" id="lang-breakdown"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── LIVE CALLS ── -->
+<div class="page" id="page-calls" style="flex:1">
+  <div class="calls-layout">
+    <div class="calls-list">
+      <div style="padding:8px 12px;border-bottom:1px solid var(--b1);display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:10px;font-family:var(--mono);color:var(--mut)">ACTIVE CALLS</span>
+        <span class="cc-badge" id="calls-count">0</span>
+      </div>
+      <div id="calls-list-body"><div style="padding:20px;font-size:11px;font-family:var(--mono);color:var(--mut);text-align:center">No active calls</div></div>
+    </div>
+    <div class="calls-detail" id="calls-detail">
+      <div style="padding:40px;text-align:center;color:var(--mut);font-size:12px">Select a call to view details</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── REPORTS ── -->
+<div class="page" id="page-reports" style="flex:1;overflow-y:auto;padding:20px">
+  <div class="sec-hdr">
+    <div><div class="sec-title">Reports</div><div class="sec-sub">CDR · ACD · CSAT · Queue · Agent · Billing</div></div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <input type="date" class="form-input" id="rpt-from" style="width:130px;padding:5px 8px;font-size:11px">
+      <span style="font-size:11px;color:var(--mut)">to</span>
+      <input type="date" class="form-input" id="rpt-to" style="width:130px;padding:5px 8px;font-size:11px">
+      <button class="btn-sm acc" onclick="loadReport()">Load</button>
+      <button class="btn-sm" onclick="exportCSV()">Export CSV</button>
+      <button class="btn-sm" onclick="showDeliverModal()">Send Report</button>
+    </div>
+  </div>
+  <div class="inner-tabs">
+    <div class="itab on" onclick="setReport('acd',this)">ACD</div>
+    <div class="itab" onclick="setReport('cdr',this)">CDR</div>
+    <div class="itab" onclick="setReport('csat',this)">CSAT</div>
+    <div class="itab" onclick="setReport('queue',this)">Queue</div>
+    <div class="itab" onclick="setReport('agents',this)">Agents</div>
+    <div class="itab" onclick="setReport('billing',this)">Billing</div>
+  </div>
+  <div id="report-body"></div>
+</div>
+
+<!-- ── TENANTS (superadmin) ── -->
+<div class="page" id="page-tenants" style="flex:1;overflow-y:auto;padding:20px">
+  <div class="sec-hdr">
+    <div><div class="sec-title">Tenant Management</div><div class="sec-sub">Manage all tenants</div></div>
+    <button class="btn-sm acc" onclick="showCreateTenant()">+ New Tenant</button>
+  </div>
+  <div class="card-grid" id="tenant-cards"></div>
+  <div id="tenant-detail"></div>
+</div>
+
+<!-- ── BILLING ── -->
+<div class="page" id="page-billing" style="flex:1;overflow-y:auto;padding:20px">
+  <div class="sec-hdr">
+    <div><div class="sec-title">Billing & Pricing</div><div class="sec-sub">Vendor pricing per query</div></div>
+    <button class="btn-sm acc" onclick="savePricing()">Save Pricing</button>
+  </div>
+  <div class="alert alert-info">Set your cost per query for each AI vendor. These rates determine billing per call.</div>
+  <div id="pricing-body"></div>
+</div>
+
+<!-- ── CONFIG ── -->
+<div class="page" id="page-config" style="flex:1;overflow-y:auto;padding:20px">
+  <div class="sec-hdr">
+    <div><div class="sec-title">PBX & Integration Config</div></div>
+    <button class="btn-sm acc" onclick="savePBX()">Save Config</button>
+  </div>
+  <div class="inner-tabs">
+    <div class="itab on" onclick="setCfgTab('pbx',this)">PBX Connection</div>
+    <div class="itab" onclick="setCfgTab('crm',this)">CRM Integration</div>
+    <div class="itab" onclick="setCfgTab('users',this)">Users & Agents</div>
+  </div>
+  <div id="config-body"></div>
+</div>
+
+<!-- ── WEBHOOKS ── -->
+<div class="page" id="page-webhooks" style="flex:1;overflow-y:auto;padding:20px">
+  <div class="sec-hdr">
+    <div><div class="sec-title">Outbound Webhooks</div><div class="sec-sub">Push events to CRM, n8n, Zapier, custom</div></div>
+    <button class="btn-sm acc" onclick="showAddWebhook()">+ Add Webhook</button>
+  </div>
+  <div class="alert alert-info">
+    Your inbound webhook URL: <code id="wh-url"></code>
+  </div>
+  <div id="webhooks-body"></div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-box"></div>
+</div>
+
+<script>
+const API = '';
+let token = null, userInfo = null, tenantId = null, socket = null;
+let currentReport = 'acd', currentCfgTab = 'pbx';
+let activeCalls = {}, latestReport = null;
+
+// ── Auth ──────────────────────────────────────────────────────
+function toggleTenantField(){
+  const t = document.getElementById('login-type').value;
+  document.getElementById('tenant-id-row').style.display = t==='tenant'?'block':'none';
+}
+
+async function doLogin(){
+  const type   = document.getElementById('login-type').value;
+  const email  = document.getElementById('login-email').value.trim();
+  const pass   = document.getElementById('login-pass').value;
+  const tid    = document.getElementById('login-tenant').value.trim();
+  const errEl  = document.getElementById('login-err');
+  errEl.textContent = '';
+
+  try {
+    const url = type==='superadmin'
+      ? `${API}/api/superadmin/login`
+      : `${API}/api/tenant/${tid}/login`;
+    const r = await apiFetch(url, 'POST', { email, password: pass }, false);
+    token    = r.token;
+    userInfo = r.user || { email, role: 'superadmin' };
+    tenantId = tid || null;
+
+    localStorage.setItem('vb_token', token);
+    localStorage.setItem('vb_user',  JSON.stringify(userInfo));
+    localStorage.setItem('vb_tenant',tenantId||'');
+
+    afterLogin();
+  } catch(e) {
+    errEl.textContent = e.message || 'Login failed';
+  }
+}
+
+function afterLogin(){
+  document.getElementById('page-login').classList.remove('on');
+  document.getElementById('nav').style.display = 'flex';
+
+  const roleEl = document.getElementById('role-badge');
+  const role   = userInfo.role;
+  roleEl.textContent = role.toUpperCase();
+  roleEl.className = `role-badge role-${role==='superadmin'?'sa':role==='admin'?'admin':'agent'}`;
+
+  document.getElementById('tenant-name').textContent = tenantId ? `Tenant: ${tenantId.slice(0,8)}…` : 'Super Admin';
+  document.getElementById('wh-url').textContent = `${location.origin}/webhook/${tenantId||'TENANT_ID'}/generic`;
+
+  // Show/hide nav items
+  document.querySelectorAll('.sa-only').forEach(e => e.style.display = role==='superadmin'?'flex':'none');
+  document.querySelectorAll('.admin-only').forEach(e => e.style.display = ['superadmin','admin'].includes(role)?'flex':'none');
+
+  initSocket();
+  showPage('dashboard', document.querySelector('.ntab.on'));
+  refreshDashboard();
+}
+
+function logout(){
+  localStorage.clear(); token=null; userInfo=null; tenantId=null;
+  if(socket) socket.disconnect();
+  document.getElementById('nav').style.display='none';
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById('page-login').classList.add('on');
+}
+
+// Try auto-login from storage
+function tryAutoLogin(){
+  const t = localStorage.getItem('vb_token');
+  const u = localStorage.getItem('vb_user');
+  const tid = localStorage.getItem('vb_tenant');
+  if(t && u){ token=t; userInfo=JSON.parse(u); tenantId=tid||null; afterLogin(); }
+}
+
+// ── Socket.IO ─────────────────────────────────────────────────
+function initSocket(){
+  socket = io();
+  socket.emit('join_tenant', tenantId || 'superadmin');
+  socket.on('call_new',    msg => { activeCalls[msg.call_id]=msg; renderCallsList(); });
+  socket.on('call_update', msg => { activeCalls[msg.call_id]={...(activeCalls[msg.call_id]||{}), ...msg}; renderCallsList(); renderCallDetail(msg.call_id); });
+  socket.on('dashboard_summary', d => renderDashboard(d));
+}
+
+// ── Navigation ────────────────────────────────────────────────
+function showPage(name, el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.ntab').forEach(t=>t.classList.remove('on'));
+  document.getElementById(`page-${name}`).classList.add('on');
+  if(el) el.classList.add('on');
+
+  if(name==='dashboard')  refreshDashboard();
+  if(name==='reports')    { setDates(); loadReport(); }
+  if(name==='tenants')    loadTenants();
+  if(name==='billing')    loadPricing();
+  if(name==='config')     loadConfig();
+  if(name==='webhooks')   loadWebhooks();
+}
+
+// ── Dashboard ─────────────────────────────────────────────────
+async function refreshDashboard(){
+  if(!tenantId && userInfo?.role!=='superadmin') return;
+  const tid = tenantId || (await getFirstTenant());
+  if(!tid) return;
+  const d = await apiFetch(`/dash/stats/${tid}`).catch(()=>({}));
+  renderDashboard(d);
+}
+
+function renderDashboard(d){
+  const t = d.today||{}, m = d.month||{};
+  document.getElementById('dash-metrics').innerHTML = [
+    ['Active Calls',   d.active_calls||0,             'blue',  'live now'],
+    ['Total Today',    t.total_calls||0,               'grn',   'calls today'],
+    ['Answered',       t.answered||0,                  'green', `${t.answer_rate||0}% answer rate`],
+    ['Missed',         t.missed||0,                    'orange','no answer'],
+    ['Avg Duration',   (t.avg_duration||0)+'s',        'blue',  'handle time'],
+    ['Avg Wait',       (t.avg_wait||0)+'s',            'purple','queue wait'],
+    ['CSAT Avg',       (m.csat_avg||0).toFixed(1)+'/5','yellow',`NPS: ${m.nps||0}`],
+    ['Billing/Month',  '$'+(m.billing_cost||0).toFixed(4),'green','AI cost'],
+  ].map(([l,v,c,s])=>`<div class="mcard"><div class="mcard-l">${l}</div><div class="mcard-v ${c}">${v}</div><div class="mcard-s">${s}</div></div>`).join('');
+
+  // Hour chart
+  const hours = d.by_hour||{};
+  const maxH = Math.max(1,...Object.values(hours));
+  const hc = document.getElementById('hour-chart');
+  const hl = document.getElementById('hour-labels');
+  if(hc){
+    hc.innerHTML = Array.from({length:24},(_,i)=>{
+      const h = String(i).padStart(2,'0');
+      const v = hours[h]||0;
+      return `<div class="bar" style="height:${Math.max(4,v/maxH*100)}%;background:${v>0?'var(--acc)':'var(--b1)'}" title="${h}:00 — ${v} calls"></div>`;
+    }).join('');
+    hl.innerHTML = [0,6,12,18,23].map(h=>`<span class="bar-lbl">${String(h).padStart(2,'0')}h</span>`).join('');
+  }
+
+  // Lang breakdown
+  const langs = d.by_lang||{};
+  const maxL = Math.max(1,...Object.values(langs));
+  const lb = document.getElementById('lang-breakdown');
+  if(lb) lb.innerHTML = Object.entries(langs).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([l,v])=>`
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px">
+      <div style="font-size:10px;font-family:var(--mono);width:28px">${l.toUpperCase()}</div>
+      <div style="flex:1;height:3px;background:var(--bg3);border-radius:2px"><div style="height:100%;background:var(--acc);width:${v/maxL*100}%;border-radius:2px"></div></div>
+      <div style="font-size:10px;font-family:var(--mono);color:var(--mut);min-width:20px;text-align:right">${v}</div>
+    </div>`).join('') || '<div style="color:var(--mut);font-size:11px">No data yet</div>';
+}
+
+async function getFirstTenant(){
+  const r = await apiFetch('/api/superadmin/tenants').catch(()=>({tenants:[]}));
+  return r.tenants?.[0]?._id || null;
+}
+
+// ── Reports ───────────────────────────────────────────────────
+function setDates(){
+  const today = new Date().toISOString().slice(0,10);
+  const week  = new Date(Date.now()-7*86400000).toISOString().slice(0,10);
+  document.getElementById('rpt-from').value = week;
+  document.getElementById('rpt-to').value   = today;
+}
+
+function setReport(type, el){
+  currentReport = type;
+  document.querySelectorAll('.itab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  loadReport();
+}
+
+async function loadReport(){
+  const tid  = tenantId || await getFirstTenant();
+  if(!tid) return;
+  const from = document.getElementById('rpt-from')?.value || '';
+  const to   = document.getElementById('rpt-to')?.value   || '';
+  const body = document.getElementById('report-body');
+  body.innerHTML = '<div style="padding:20px;color:var(--mut);font-size:12px">Loading…</div>';
+  try {
+    const d = await apiFetch(`/api/tenant/${tid}/reports/${currentReport}?from=${from}&to=${to}`);
+    latestReport = d;
+    renderReport(d, body);
+  } catch(e) { body.innerHTML = `<div class="alert alert-warn">Error: ${e.message}</div>`; }
+}
+
+function renderReport(d, el){
+  switch(currentReport){
+    case 'acd':    el.innerHTML = renderACD(d); break;
+    case 'cdr':    el.innerHTML = renderCDR(d); break;
+    case 'csat':   el.innerHTML = renderCSAT(d); break;
+    case 'queue':  el.innerHTML = renderQueue(d); break;
+    case 'agents': el.innerHTML = renderAgents(d); break;
+    case 'billing':el.innerHTML = renderBilling(d); break;
+  }
+}
+
+function renderACD(d){ return `
+  <div class="metrics-grid">
+    ${[['Total Calls',d.total_calls,'blue'],['Answered',d.answered,'green'],
+       ['Missed',d.missed,'orange'],['Abandoned',d.abandoned,'red-c'],
+       ['Answer Rate',d.answer_rate_pct+'%','green'],['Abandon Rate',d.abandon_rate_pct+'%','orange'],
+       ['Avg Handle Time',d.avg_handle_time_sec+'s','blue'],['Avg Wait Time',d.avg_wait_time_sec+'s','purple'],
+       ['SLA %',d.sla_pct+'%','yellow'],['Total Talk Time',Math.round(d.total_talk_time_sec/60)+'m','blue'],
+    ].map(([l,v,c])=>`<div class="mcard"><div class="mcard-l">${l}</div><div class="mcard-v ${c}">${v}</div></div>`).join('')}
+  </div>
+  <div class="tbl-wrap"><div class="tbl-head"><span class="tbl-title">By Agent</span></div>
+  <table class="data-table"><thead><tr><th>Agent</th><th>Calls</th><th>Duration</th><th>Missed</th></tr></thead><tbody>
+  ${Object.entries(d.by_agent||{}).map(([a,v])=>`<tr><td class="mono">${a.slice(0,12)}</td><td>${v.calls}</td><td>${v.duration}s</td><td>${v.missed}</td></tr>`).join('')||'<tr><td colspan=4 style="color:var(--mut)">No data</td></tr>'}
+  </tbody></table></div>`;
+}
+
+function renderCDR(d){ return `
+  <div class="tbl-wrap"><div class="tbl-head"><span class="tbl-title">Call Detail Records — ${d.summary?.total_calls||0} records</span></div>
+  <table class="data-table"><thead><tr><th>Call ID</th><th>Start</th><th>Caller</th><th>Agent</th><th>Queue</th><th>Duration</th><th>Wait</th><th>Disposition</th><th>Lang</th></tr></thead><tbody>
+  ${(d.records||[]).slice(0,100).map(r=>`<tr>
+    <td class="mono">${(r._id||'').slice(0,10)}</td>
+    <td class="mono">${(r.start_time||'').slice(11,19)}</td>
+    <td class="mono">${r.caller_num||'—'}</td>
+    <td class="mono">${(r.agent_id||'—').slice(0,10)}</td>
+    <td>${r.queue||'—'}</td>
+    <td>${r.duration_sec||0}s</td>
+    <td>${r.wait_sec||0}s</td>
+    <td><span style="color:${r.disposition==='ANSWERED'?'var(--grn)':'var(--ora)'}">${r.disposition||'—'}</span></td>
+    <td class="mono">${r.caller_lang||'?'}</td>
+  </tr>`).join('')||'<tr><td colspan=9 style="color:var(--mut)">No records in range</td></tr>'}
+  </tbody></table></div>`;
+}
+
+function renderCSAT(d){ return `
+  <div class="metrics-grid">
+    <div class="mcard"><div class="mcard-l">Avg Rating</div><div class="mcard-v yellow">${d.avg_rating}/5</div><div class="mcard-s">${d.total_responses} responses</div></div>
+    <div class="mcard"><div class="mcard-l">NPS Score</div><div class="mcard-v ${d.nps>=0?'green':'red-c'}">${d.nps}</div></div>
+    <div class="mcard"><div class="mcard-l">Promoters</div><div class="mcard-v green">${d.promoters}</div><div class="mcard-s">rating ≥4</div></div>
+    <div class="mcard"><div class="mcard-l">Detractors</div><div class="mcard-v red-c">${d.detractors}</div><div class="mcard-s">rating ≤2</div></div>
+  </div>
+  <div class="tbl-wrap"><div class="tbl-head"><span class="tbl-title">By Agent</span></div>
+  <table class="data-table"><thead><tr><th>Agent</th><th>Avg Rating</th><th>Responses</th></tr></thead><tbody>
+  ${Object.entries(d.by_agent||{}).map(([a,v])=>`<tr><td class="mono">${a.slice(0,14)}</td><td class="mono">${v.avg}/5</td><td>${v.count}</td></tr>`).join('')||'<tr><td colspan=3 style="color:var(--mut)">No data</td></tr>'}
+  </tbody></table></div>`;
+}
+
+function renderQueue(d){ return `
+  <div class="tbl-wrap"><div class="tbl-head"><span class="tbl-title">Queue Performance — Avg Wait: ${d.overall_avg_wait}s</span></div>
+  <table class="data-table"><thead><tr><th>Queue</th><th>Calls</th><th>Avg Wait (s)</th></tr></thead><tbody>
+  ${(d.queues||[]).map(q=>`<tr><td>${q.queue}</td><td>${q.calls}</td><td>${q.avg_wait}</td></tr>`).join('')||'<tr><td colspan=3 style="color:var(--mut)">No queue data</td></tr>'}
+  </tbody></table></div>`;
+}
+
+function renderAgents(d){ return `
+  <div class="tbl-wrap"><div class="tbl-head"><span class="tbl-title">Agent Performance</span></div>
+  <table class="data-table"><thead><tr><th>Agent</th><th>Calls</th><th>Avg Duration</th><th>Answer Rate</th><th>CSAT</th></tr></thead><tbody>
+  ${(d.agents||[]).map(a=>`<tr>
+    <td class="mono">${a.agent_id.slice(0,14)}</td>
+    <td>${a.total_calls}</td>
+    <td>${a.avg_duration}s</td>
+    <td><span style="color:${a.answer_rate_pct>=80?'var(--grn)':'var(--ora)'}">${a.answer_rate_pct}%</span></td>
+    <td>${a.csat_avg?a.csat_avg+'/5':'—'}</td>
+  </tr>`).join('')||'<tr><td colspan=5 style="color:var(--mut)">No data</td></tr>'}
+  </tbody></table></div>`;
+}
+
+function renderBilling(d){ return `
+  <div class="metrics-grid">
+    <div class="mcard"><div class="mcard-l">Month</div><div class="mcard-v blue">${d.month||'—'}</div></div>
+    <div class="mcard"><div class="mcard-l">Total Cost</div><div class="mcard-v green">$${(d.total_cost||0).toFixed(4)}</div></div>
+    <div class="mcard"><div class="mcard-l">Total Queries</div><div class="mcard-v purple">${d.total_queries||0}</div></div>
+    <div class="mcard"><div class="mcard-l">Cost/Query</div><div class="mcard-v yellow">$${d.total_queries?(d.total_cost/d.total_queries).toFixed(6):'0'}</div></div>
+  </div>
+  ${Object.entries(d.by_vendor||{}).map(([type,vendors])=>`
+    <div class="tbl-wrap"><div class="tbl-head"><span class="tbl-title">${type.toUpperCase()} Costs</span></div>
+    <table class="data-table"><thead><tr><th>Vendor</th><th>Cost</th><th>Queries</th><th>Cost/Query</th></tr></thead><tbody>
+    ${Object.entries(vendors).map(([v,s])=>`<tr>
+      <td><span class="vendor-tag vt-${v}">${v}</span></td>
+      <td class="mono green">$${s.cost.toFixed(6)}</td>
+      <td>${s.count}</td>
+      <td class="mono">$${s.count?( s.cost/s.count).toFixed(6):'0'}</td>
+    </tr>`).join('')}
+    </tbody></table></div>`).join('')}`;
+}
+
+async function exportCSV(){
+  const tid = tenantId || await getFirstTenant();
+  const from = document.getElementById('rpt-from')?.value||'';
+  const to   = document.getElementById('rpt-to')?.value||'';
+  window.open(`/api/tenant/${tid}/reports/${currentReport}?from=${from}&to=${to}&format=csv`,'_blank');
+}
+
+function showDeliverModal(){
+  openModal(`<div class="modal-title">Deliver Report</div>
+    <div class="form-row full"><div class="form-grp"><label class="form-label">Delivery Type</label>
+      <select class="form-select" id="deliver-type"><option value="email">Email</option><option value="webhook">Webhook</option></select></div></div>
+    <div class="form-grp"><label class="form-label">Email / Webhook URL</label>
+      <input class="form-input" id="deliver-dest" placeholder="user@example.com or https://..."></div>
+    <div class="modal-footer"><button class="btn-sm" onclick="closeModal()">Cancel</button>
+      <button class="btn-sm acc" onclick="doDeliver()">Send</button></div>`);
+}
+
+async function doDeliver(){
+  const tid  = tenantId || await getFirstTenant();
+  const type = document.getElementById('deliver-type').value;
+  const dest = document.getElementById('deliver-dest').value;
+  const from = document.getElementById('rpt-from')?.value||'';
+  const to   = document.getElementById('rpt-to')?.value||'';
+  const delivery = type==='email' ? { type:'email', email:dest } : { type:'webhook', url:dest };
+  await apiFetch(`/api/tenant/${tid}/reports/deliver`,'POST',{ report_type:currentReport, from, to, delivery });
+  closeModal();
+  alert('Report sent!');
+}
+
+// ── Tenants ───────────────────────────────────────────────────
+async function loadTenants(){
+  const r = await apiFetch('/api/superadmin/tenants').catch(()=>({tenants:[]}));
+  const el = document.getElementById('tenant-cards');
+  el.innerHTML = (r.tenants||[]).map(t=>`
+    <div class="tcard" onclick="showTenantDetail('${t._id}')">
+      <div class="tc-top">
+        <div class="tc-name">${t.name||t._id}</div>
+        <span class="tc-plan plan-${t.plan||'starter'}">${t.plan||'starter'}</span>
+      </div>
+      <div class="tc-id">${t._id} <span class="status-dot ${t.status==='active'?'active-dot':'inactive-dot'}"></span>${t.status||'?'}</div>
+      <div class="tc-stats">
+        <span class="tc-stat"><span class="v">${t.settings?.languages?.join(',')||'en'}</span> langs</span>
+        <span class="tc-stat"><span class="v">${t.settings?.default_llm||'claude'}</span> LLM</span>
+      </div>
+    </div>`).join('') || '<div style="color:var(--mut);font-size:12px">No tenants yet</div>';
+}
+
+function showCreateTenant(){
+  openModal(`<div class="modal-title">Create Tenant</div>
+    <div class="form-row"><div class="form-grp"><label class="form-label">Company Name</label><input class="form-input" id="nt-name" placeholder="Acme Corp"></div>
+    <div class="form-grp"><label class="form-label">Email</label><input class="form-input" id="nt-email" placeholder="admin@acme.com"></div></div>
+    <div class="form-row"><div class="form-grp"><label class="form-label">Plan</label>
+      <select class="form-select" id="nt-plan"><option>starter</option><option>professional</option><option>enterprise</option></select></div>
+    <div class="form-grp"><label class="form-label">Default LLM</label>
+      <select class="form-select" id="nt-llm"><option value="claude_sonnet">Claude Sonnet</option><option value="claude_haiku">Claude Haiku</option><option value="gpt4o">GPT-4o</option><option value="gpt4o_mini">GPT-4o Mini</option><option value="deepseek">DeepSeek</option></select></div></div>
+    <div class="modal-footer"><button class="btn-sm" onclick="closeModal()">Cancel</button>
+      <button class="btn-sm acc" onclick="doCreateTenant()">Create</button></div>`);
+}
+
+async function doCreateTenant(){
+  const r = await apiFetch('/api/superadmin/tenants','POST',{
+    name: document.getElementById('nt-name').value,
+    email: document.getElementById('nt-email').value,
+    plan: document.getElementById('nt-plan').value,
+    default_llm: document.getElementById('nt-llm').value,
+  });
+  closeModal(); loadTenants();
+  alert('Tenant created: '+r.id);
+}
+
+async function showTenantDetail(tid){
+  const t = await apiFetch(`/api/superadmin/tenants`).then(r=>r.tenants.find(x=>x._id===tid)).catch(()=>null);
+  if(!t) return;
+  document.getElementById('tenant-detail').innerHTML = `
+    <div class="tbl-wrap" style="margin-top:14px">
+      <div class="tbl-head"><span class="tbl-title">Tenant: ${t.name}</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn-sm" onclick="loginAsTenant('${t._id}')">Login as Tenant</button>
+          <button class="btn-sm danger" onclick="suspendTenant('${t._id}')">Suspend</button>
+        </div>
+      </div>
+      <div style="padding:14px;font-family:var(--mono);font-size:11px;line-height:2">
+        <div><span style="color:var(--mut)">ID:</span> ${t._id}</div>
+        <div><span style="color:var(--mut)">Email:</span> ${t.email||'—'}</div>
+        <div><span style="color:var(--mut)">Plan:</span> ${t.plan}</div>
+        <div><span style="color:var(--mut)">Status:</span> <span style="color:${t.status==='active'?'var(--grn)':'var(--red)'}">${t.status}</span></div>
+        <div><span style="color:var(--mut)">Default LLM:</span> ${t.settings?.default_llm||'claude_sonnet'}</div>
+        <div><span style="color:var(--mut)">Languages:</span> ${(t.settings?.languages||['en']).join(', ')}</div>
+        <div><span style="color:var(--mut)">Created:</span> ${t.created_at?.slice(0,10)||'—'}</div>
+      </div>
+    </div>`;
+}
+
+async function suspendTenant(tid){ await apiFetch(`/api/superadmin/tenants/${tid}`,'PUT',{status:'suspended'}); loadTenants(); }
+
+// ── Pricing ───────────────────────────────────────────────────
+async function loadPricing(){
+  const tid = tenantId; if(!tid) return;
+  const cfg = await apiFetch(`/api/tenant/${tid}/pricing`).catch(()=>({}));
+  const el  = document.getElementById('pricing-body');
+  if(!cfg?.vendors){ el.innerHTML='<div class="alert alert-warn">No pricing config found</div>'; return; }
+
+  el.innerHTML = Object.entries(cfg.vendors).map(([type, vendors])=>`
+    <div class="tbl-wrap" style="margin-bottom:14px">
+      <div class="tbl-head"><span class="tbl-title">${type.toUpperCase()} — ${typeLabel(type)}</span></div>
+      <table class="pricing-tbl"><thead><tr>
+        <th>Vendor</th><th>Label</th><th>${rateCol(type)}</th><th>Currency</th>
+      </tr></thead><tbody>
+      ${Object.entries(vendors).map(([v,p])=>`<tr>
+        <td><span class="vendor-tag vt-${v}">${v}</span></td>
+        <td style="color:var(--txt)">${p.label||v}</td>
+        <td><input type="number" step="0.0000001" value="${mainRate(type,p)}" id="pr_${type}_${v}" style="width:110px"></td>
+        <td style="color:var(--mut)">${p.currency||'USD'}</td>
+      </tr>`).join('')}
+      </tbody></table>
+    </div>`).join('') +
+    `<div class="form-grp" style="max-width:260px">
+      <label class="form-label">Markup % (added over base cost)</label>
+      <input class="form-input" type="number" id="pr-markup" value="${cfg.markup_percent||0}" style="width:120px">
+    </div>`;
+}
+
+function typeLabel(t){ return {asr:'Speech-to-Text',tts:'Text-to-Speech',llm:'AI Language Model',translation:'Translation'}[t]||t; }
+function rateCol(t){ return {asr:'$ per minute',tts:'$ per char',llm:'$ per 1k tokens in',translation:'$ per char'}[t]||'Rate'; }
+function mainRate(t,p){ return {asr:p.per_minute,tts:p.per_char,llm:p.per_1k_in,translation:p.per_char}[t]||0; }
+
+async function savePricing(){
+  const tid = tenantId; if(!tid){ alert('No tenant selected'); return; }
+  const cfg = await apiFetch(`/api/tenant/${tid}/pricing`).catch(()=>null);
+  if(!cfg?.vendors) return;
+  for(const [type,vendors] of Object.entries(cfg.vendors)){
+    for(const v of Object.keys(vendors)){
+      const el = document.getElementById(`pr_${type}_${v}`);
+      if(!el) continue;
+      const val = parseFloat(el.value)||0;
+      const key = {asr:'per_minute',tts:'per_char',llm:'per_1k_in',translation:'per_char'}[type];
+      if(key) cfg.vendors[type][v][key] = val;
+    }
+  }
+  cfg.markup_percent = parseFloat(document.getElementById('pr-markup').value)||0;
+  await apiFetch(`/api/tenant/${tid}/pricing`,'PUT', cfg);
+  alert('Pricing saved!');
+}
+
+// ── PBX Config ────────────────────────────────────────────────
+function setCfgTab(tab, el){
+  currentCfgTab = tab;
+  document.querySelectorAll('.itab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  loadConfig();
+}
+
+async function loadConfig(){
+  const tid = tenantId; if(!tid) return;
+  const el = document.getElementById('config-body');
+
+  if(currentCfgTab==='pbx'){
+    const cfg = await apiFetch(`/api/tenant/${tid}/pbx`).catch(()=>({}));
+    el.innerHTML = `
+      <div class="form-row">
+        <div class="form-grp"><label class="form-label">PBX Type</label>
+          <select class="form-select" id="pbx-type">
+            <option ${cfg.pbx_type==='asterisk'?'selected':''}>asterisk</option>
+            <option ${cfg.pbx_type==='freeswitch'?'selected':''}>freeswitch</option>
+            <option ${cfg.pbx_type==='kamailio'?'selected':''}>kamailio</option>
+            <option ${cfg.pbx_type==='api'?'selected':''}>api</option>
+            <option ${cfg.pbx_type==='webhook'?'selected':''}>webhook</option>
+          </select></div>
+        <div class="form-grp"><label class="form-label">Host</label><input class="form-input" id="pbx-host" value="${cfg.host||'127.0.0.1'}"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-grp"><label class="form-label">Port</label><input class="form-input" id="pbx-port" value="${cfg.port||5060}"></div>
+        <div class="form-grp"><label class="form-label">Username</label><input class="form-input" id="pbx-user" value="${cfg.username||''}"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-grp"><label class="form-label">Password</label><input class="form-input" type="password" id="pbx-pass" placeholder="(unchanged)"></div>
+        <div class="form-grp"><label class="form-label">SIP Context</label><input class="form-input" id="pbx-ctx" value="${cfg.context||'techlife-inbound'}"></div>
+      </div>
+      <div class="alert alert-info" style="margin-top:8px">
+        Connect your PBX to VoiceBridge WS: <code>ws://${location.hostname}:${location.port||8765}?tenant=${tid}&amp;pbx=asterisk</code><br>
+        Inbound webhook: <code>${location.origin}/webhook/${tid}/asterisk/ari</code>
+      </div>`;
+  } else if(currentCfgTab==='crm'){
+    const t = await apiFetch(`/api/superadmin/tenants`).then(r=>r.tenants?.find(x=>x._id===tid)).catch(()=>({}));
+    const crm = t?.crm_integration||{};
+    el.innerHTML = `
+      <div class="form-row">
+        <div class="form-grp"><label class="form-label">CRM Type</label>
+          <select class="form-select" id="crm-type">
+            <option ${crm.type==='salesforce'?'selected':''}>salesforce</option>
+            <option ${crm.type==='hubspot'?'selected':''}>hubspot</option>
+            <option ${crm.type==='zoho'?'selected':''}>zoho</option>
+            <option ${crm.type==='zendesk'?'selected':''}>zendesk</option>
+            <option ${crm.type==='custom'?'selected':''}>custom</option>
+          </select></div>
+        <div class="form-grp"><label class="form-label">API URL</label><input class="form-input" id="crm-url" value="${crm.url||''}"></div>
+      </div>
+      <div class="form-grp"><label class="form-label">API Key / OAuth Token</label><input class="form-input" id="crm-key" placeholder="(enter to update)"></div>
+      <button class="btn-sm acc" onclick="saveCRM()" style="margin-top:10px">Save CRM Config</button>`;
+  } else if(currentCfgTab==='users'){
+    const users = await apiFetch(`/api/tenant/${tid}/users`).catch(()=>({users:[]}));
+    el.innerHTML = `
+      <div class="sec-hdr" style="margin-bottom:10px">
+        <div></div><button class="btn-sm acc" onclick="showAddUser()">+ Add User</button>
+      </div>
+      <div class="tbl-wrap"><table class="data-table"><thead><tr>
+        <th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Languages</th>
+      </tr></thead><tbody>
+      ${(users.users||[]).map(u=>`<tr>
+        <td>${u.name||'—'}</td>
+        <td class="mono">${u.email||u.username||'—'}</td>
+        <td><span class="role-badge ${u.role==='admin'?'role-admin':'role-agent'}">${u.role||'agent'}</span></td>
+        <td><span style="color:${u.status==='online'?'var(--grn)':'var(--mut)'}">${u.status||'offline'}</span></td>
+        <td class="mono">${(u.languages||['en']).join(',')}</td>
+      </tr>`).join('')||'<tr><td colspan=5 style="color:var(--mut)">No users yet</td></tr>'}
+      </tbody></table></div>`;
+  }
+}
+
+async function savePBX(){
+  const tid = tenantId; if(!tid) return;
+  await apiFetch(`/api/tenant/${tid}/pbx`,'PUT',{
+    type: document.getElementById('pbx-type').value,
+    host: document.getElementById('pbx-host').value,
+    port: document.getElementById('pbx-port').value,
+    username: document.getElementById('pbx-user').value,
+    password: document.getElementById('pbx-pass').value,
+    context: document.getElementById('pbx-ctx').value,
+  });
+  alert('PBX config saved!');
+}
+
+async function saveCRM(){
+  const tid = tenantId; if(!tid) return;
+  await apiFetch(`/api/tenant/${tid}/crm`,'PUT',{
+    type: document.getElementById('crm-type').value,
+    url:  document.getElementById('crm-url').value,
+    api_key: document.getElementById('crm-key').value,
+  });
+  alert('CRM config saved!');
+}
+
+function showAddUser(){
+  openModal(`<div class="modal-title">Add User / Agent</div>
+    <div class="form-row">
+      <div class="form-grp"><label class="form-label">Name</label><input class="form-input" id="nu-name"></div>
+      <div class="form-grp"><label class="form-label">Email</label><input class="form-input" id="nu-email" type="email"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-grp"><label class="form-label">Password</label><input class="form-input" id="nu-pass" type="password"></div>
+      <div class="form-grp"><label class="form-label">Role</label>
+        <select class="form-select" id="nu-role"><option>agent</option><option>supervisor</option><option>admin</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-grp"><label class="form-label">Extension</label><input class="form-input" id="nu-exten" placeholder="1001"></div>
+      <div class="form-grp"><label class="form-label">Languages (comma-sep)</label><input class="form-input" id="nu-langs" placeholder="en,hi,es"></div>
+    </div>
+    <div class="modal-footer"><button class="btn-sm" onclick="closeModal()">Cancel</button>
+      <button class="btn-sm acc" onclick="doAddUser()">Create</button></div>`);
+}
+
+async function doAddUser(){
+  const tid = tenantId; if(!tid) return;
+  await apiFetch(`/api/tenant/${tid}/users`,'POST',{
+    name:      document.getElementById('nu-name').value,
+    email:     document.getElementById('nu-email').value,
+    password:  document.getElementById('nu-pass').value,
+    role:      document.getElementById('nu-role').value,
+    exten:     document.getElementById('nu-exten').value,
+    languages: document.getElementById('nu-langs').value.split(',').map(s=>s.trim()),
+  });
+  closeModal(); loadConfig();
+}
+
+// ── Webhooks ──────────────────────────────────────────────────
+async function loadWebhooks(){
+  const tid = tenantId; if(!tid) return;
+  const r = await apiFetch(`/api/tenant/${tid}/webhooks`).catch(()=>({webhooks:[]}));
+  const el = document.getElementById('webhooks-body');
+  el.innerHTML = (r.webhooks||[]).length ? `
+    <div class="tbl-wrap"><table class="data-table"><thead><tr>
+      <th>Name</th><th>URL</th><th>Events</th><th>Status</th><th>Actions</th>
+    </tr></thead><tbody>
+    ${r.webhooks.map(w=>`<tr>
+      <td>${w.name||'—'}</td>
+      <td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${w.url}</td>
+      <td class="mono" style="font-size:9px">${(w.events||[]).join(', ')}</td>
+      <td><span style="color:${w.enabled?'var(--grn)':'var(--mut)'}">${w.enabled?'Active':'Disabled'}</span></td>
+      <td><button class="btn-sm" onclick="testWH('${w.url}')">Test</button> <button class="btn-sm danger" onclick="deleteWH('${w.id}')">Delete</button></td>
+    </tr>`).join('')}
+    </tbody></table></div>` : '<div style="color:var(--mut);font-size:12px;padding:20px">No webhooks configured yet</div>';
+}
+
+function showAddWebhook(){
+  openModal(`<div class="modal-title">Add Outbound Webhook</div>
+    <div class="form-grp"><label class="form-label">Name</label><input class="form-input" id="wh-name" placeholder="My CRM Webhook"></div>
+    <div class="form-grp"><label class="form-label">URL</label><input class="form-input" id="wh-url-inp" placeholder="https://hooks.zapier.com/..."></div>
+    <div class="form-grp"><label class="form-label">Events (select all that apply)</label>
+      <div class="pill-row" id="wh-events">
+        ${['call.started','call.ended','transcript','cdr','csat','billing'].map(e=>`
+          <div class="pill-tag on" onclick="this.classList.toggle('on')" data-event="${e}">${e}</div>`).join('')}
+      </div>
+    </div>
+    <div class="form-grp"><label class="form-label">Custom Headers (JSON, optional)</label>
+      <textarea class="form-input" id="wh-headers" placeholder='{"Authorization":"Bearer TOKEN"}'></textarea></div>
+    <div class="modal-footer"><button class="btn-sm" onclick="closeModal()">Cancel</button>
+      <button class="btn-sm acc" onclick="doAddWebhook()">Add</button></div>`);
+}
+
+async function doAddWebhook(){
+  const tid = tenantId; if(!tid) return;
+  const events = [...document.querySelectorAll('#wh-events .pill-tag.on')].map(e=>e.dataset.event);
+  let headers = {};
+  try { headers = JSON.parse(document.getElementById('wh-headers').value||'{}'); } catch {}
+  await apiFetch(`/api/tenant/${tid}/webhooks`,'POST',{
+    name: document.getElementById('wh-name').value,
+    url:  document.getElementById('wh-url-inp').value,
+    events, headers,
+  });
+  closeModal(); loadWebhooks();
+}
+
+async function testWH(url){
+  const tid = tenantId;
+  const r = await apiFetch(`/api/tenant/${tid}/webhooks/test`,'POST',{ url }).catch(e=>({ok:false,error:e.message}));
+  alert(r.ok ? '✅ Webhook responded: '+r.status : '❌ Failed: '+r.error);
+}
+
+async function deleteWH(id){
+  if(!confirm('Delete webhook?')) return;
+  await apiFetch(`/api/tenant/${tenantId}/webhooks/${id}`,'DELETE');
+  loadWebhooks();
+}
+
+// ── Live calls list ───────────────────────────────────────────
+function renderCallsList(){
+  const calls = Object.values(activeCalls);
+  document.getElementById('calls-count').textContent = calls.length;
+  const el = document.getElementById('calls-list-body');
+  el.innerHTML = calls.map(c=>`
+    <div class="call-card" onclick="selectCall('${c.call_id}')">
+      <div class="cc-bar"></div>
+      <div class="cc-top"><div class="cc-id">#${(c.call_id||'').slice(0,8)}</div><span class="cc-badge">LIVE</span></div>
+      <div class="cc-info">${c.caller_lang||'?'} → EN | ${c.pbx||'?'}</div>
+      <div class="mini-wave"><div class="mw" style="animation-delay:0s"></div><div class="mw" style="animation-delay:.2s"></div><div class="mw" style="animation-delay:.4s"></div></div>
+    </div>`).join('') || '<div style="padding:20px;font-size:11px;font-family:var(--mono);color:var(--mut);text-align:center">No active calls</div>';
+}
+
+let selectedCall = null;
+function selectCall(id){ selectedCall = id; renderCallDetail(id); }
+
+function renderCallDetail(id){
+  if(selectedCall !== id) return;
+  const c = activeCalls[id] || {};
+  const el = document.getElementById('calls-detail');
+  const txs = c.transcripts || [];
+  el.innerHTML = `
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">Call: ${(id||'').slice(0,12)}…</div>
+    <div style="display:flex;gap:12px;margin-bottom:12px;font-size:11px;font-family:var(--mono);color:var(--mut)">
+      <span>Lang: <b style="color:var(--txt)">${c.caller_lang||'?'}</b></span>
+      <span>PBX: <b style="color:var(--txt)">${c.pbx||'?'}</b></span>
+      <span>Latency: <b style="color:var(--grn)">${c.latency?.total_ms||'—'}ms</b></span>
+    </div>
+    ${txs.slice(-10).map(t=>`
+      <div style="margin-bottom:8px">
+        <div style="font-size:9px;font-family:var(--mono);color:var(--mut);margin-bottom:3px">Customer (${t.caller_lang||'?'})</div>
+        <div class="chat-bubble cb-c">${esc(t.transcript||'')}</div>
+        ${t.translated&&t.translated!==t.transcript?`<div class="cb-tr">→ ${esc(t.translated)}</div>`:''}
+        ${t.ai_reply?`<div style="font-size:9px;font-family:var(--mono);color:var(--mut);margin:4px 0 3px">AI</div>
+          <div class="chat-bubble cb-ai">${esc(t.ai_reply)}</div>`:''}
+      </div>`).join('') || '<div style="color:var(--mut);font-size:12px">Waiting for audio…</div>'}`;
+}
+
+// ── Utils ─────────────────────────────────────────────────────
+async function apiFetch(url, method='GET', body=null, useToken=true){
+  const opts = { method, headers: { 'Content-Type':'application/json' } };
+  if(useToken && token) opts.headers.Authorization = `Bearer ${token}`;
+  if(body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  return d;
+}
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function openModal(html){
+  document.getElementById('modal-box').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('on');
+}
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('on'); }
+
+// ── Init ──────────────────────────────────────────────────────
+tryAutoLogin();
+setInterval(()=>{ if(document.getElementById('page-dashboard').classList.contains('on')) refreshDashboard(); }, 30000);
+</script>
+</body>
+</html>
