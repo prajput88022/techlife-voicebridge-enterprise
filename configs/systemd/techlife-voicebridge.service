@@ -15,7 +15,6 @@ StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=techlife-voicebridge
 LimitNOFILE=65536
-MemoryMax=2G
 
 [Install]
 WantedBy=multi-user.target
